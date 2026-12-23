@@ -29,15 +29,13 @@
 }
 
 .signin-mark {
-  display: grid;
+  display: block;
   width: 74px;
   height: 74px;
-  place-items: center;
+  object-fit: contain;
   border: 1px solid rgb(255 255 255 / 25%);
   border-radius: 20px;
-  background: rgb(255 255 255 / 9%);
-  font-size: 27px;
-  font-weight: 700;
+  background: #fff;
 }
 
 .signin-promo-copy { max-width: 500px; margin: 24px auto 0; text-align: center; }
@@ -58,18 +56,12 @@
 .signin-form button:hover { filter: brightness(1.07); }
 .signin-form button:disabled { cursor: wait; opacity: 0.7; }
 .signin-error { margin: 13px 0 0; color: #b5333d; font-size: 12px; line-height: 1.5; }
-.signin-switch { margin: 17px 0 0; color: #6d7483; font-size: 12px; text-align: center; }
-.signin-form .signin-text-button { min-height: 0; margin: 0; padding: 0; background: none; color: #4f4bc0; font: inherit; font-size: 12px; font-weight: 700; }
-.signin-form .signin-text-button:hover { filter: none; text-decoration: underline; }
-.register-form { padding-top: 28px; padding-bottom: 28px; }
-.register-form h1 { margin-bottom: 8px; }
-.register-form label { margin-top: 12px; }
 
 @media (max-width: 720px) {
   .signin-screen { padding: 18px; }
   .signin-card { max-width: 520px; grid-template-columns: 1fr; border-radius: 19px; }
   .signin-promo { min-height: 300px; padding: 24px; }
-  .signin-mark { width: 54px; height: 54px; border-radius: 15px; font-size: 21px; }
+  .signin-mark { width: 54px; height: 54px; border-radius: 15px; }
   .signin-promo-copy { margin-top: 24px; }
   .signin-promo-copy h2 { font-size: 28px; }
   .signin-promo-copy > span { font-size: 14px; }

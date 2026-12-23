@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { masterDataApi } from '../services/api.js'
+import { masterDataApi, scheduleApi } from '../services/api.js'
+import sttpykLogo from '../assets/sttpyk-logo.png'
 import SchedulePage from './SchedulePage.jsx'
 import './AdminDashboard.css'
 
@@ -223,40 +224,242 @@ function DataModule({ pageId, search }) {
   )
 }
 
-function PrintModule({ reports = false }) {
-  const title = reports ? 'Cetak Laporan & Pratinjau' : 'Cetak Jadwal'
-  const [report, setReport] = useState('Jadwal Laboratorium')
-  const reportOptions = ['Jadwal Laboratorium', 'Kuliah Pengganti', 'Rekap Penggunaan Ruang']
+const printReports = {
+  schedule: {
+    title: 'Jadwal Laboratorium',
+    columns: [
+      { key: 'hari', label: 'HARI' },
+      { key: 'jam', label: 'JAM' },
+      { key: 'nama_labor', label: 'LABORATORIUM', fallback: 'kode_labor' },
+      { key: 'nama_mk', label: 'MATA KULIAH' },
+      { key: 'sks', label: 'SKS' },
+      { key: 'nama_dosen', label: 'DOSEN' },
+      { key: 'kelas', label: 'KELAS' },
+      { key: 'semester', label: 'SEMESTER' },
+    ],
+  },
+  replacements: {
+    title: 'Kuliah Pengganti',
+    columns: [
+      { key: 'mata_kuliah', label: 'MATA KULIAH' },
+      { key: 'dosen', label: 'DOSEN' },
+      { key: 'jadwal_lama', label: 'JADWAL LAMA' },
+      { key: 'jadwal_baru', label: 'JADWAL BARU' },
+      { key: 'status', label: 'STATUS' },
+      { key: 'keterangan', label: 'KETERANGAN' },
+    ],
+  },
+  rooms: {
+    title: 'Rekap Penggunaan Laboratorium',
+    columns: [
+      { key: 'laboratorium', label: 'LABORATORIUM' },
+      { key: 'jumlah_jadwal', label: 'JUMLAH JADWAL' },
+    ],
+  },
+}
 
-  function copyPreview() {
-    navigator.clipboard?.writeText(`${report}\nBelum ada data untuk dicetak.`)
+function PrintModule({ reports = false }) {
+  const [report, setReport] = useState('schedule')
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [exporting, setExporting] = useState(false)
+  const reportId = reports ? report : 'schedule'
+  const config = printReports[reportId]
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setLoadError('')
+    setNotice('')
+
+    const loadData = reportId === 'replacements'
+      ? masterDataApi.list('replacements')
+      : scheduleApi.list()
+
+    loadData
+      .then((result) => { if (active) setRows(Array.isArray(result) ? result : []) })
+      .catch((error) => { if (active) setLoadError(error.message) })
+      .finally(() => { if (active) setLoading(false) })
+
+    return () => { active = false }
+  }, [reportId])
+
+  const previewRows = reportId === 'rooms'
+    ? Object.values(rows.reduce((rooms, row) => {
+      const name = row.nama_labor || row.kode_labor || 'Tidak tercatat'
+      rooms[name] = { laboratorium: name, jumlah_jadwal: (rooms[name]?.jumlah_jadwal || 0) + 1 }
+      return rooms
+    }, {})).sort((first, second) => second.jumlah_jadwal - first.jumlah_jadwal)
+    : rows
+
+  function cellValue(row, column) {
+    const value = row[column.key] ?? (column.fallback ? row[column.fallback] : undefined)
+    if (value === undefined || value === null || value === '') return '-'
+    return Array.isArray(value) ? value.join(', ') : value
+  }
+
+  async function copyPreview() {
+    const content = [
+      config.title,
+      config.columns.map((column) => column.label).join('\t'),
+      ...previewRows.map((row) => config.columns.map((column) => cellValue(row, column)).join('\t')),
+    ].join('\n')
+
+    try {
+      await navigator.clipboard.writeText(content)
+      setNotice('Pratinjau berhasil disalin.')
+    } catch {
+      setNotice('Clipboard tidak tersedia di browser ini.')
+    }
+  }
+
+  const printedAt = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+  async function downloadPdf() {
+    setExporting(true)
+    setNotice('')
+
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ])
+      const pdf = new jsPDF({
+        orientation: reportId === 'rooms' ? 'portrait' : 'landscape',
+        unit: 'mm',
+        format: 'a4',
+        compress: true,
+      })
+      const pageWidth = pdf.internal.pageSize.getWidth()
+      const pageHeight = pdf.internal.pageSize.getHeight()
+      const margin = 12
+
+      function drawPageHeading(pageNumber) {
+        pdf.setTextColor(28, 38, 58)
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(10)
+        pdf.text('SISTEM INFORMASI LABORATORIUM STT PAYAKUMBUH', pageWidth / 2, 13, { align: 'center' })
+        pdf.setFontSize(15)
+        pdf.text(config.title, pageWidth / 2, 21, { align: 'center' })
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(9)
+        pdf.text(`Tanggal cetak: ${printedAt}`, pageWidth / 2, 27, { align: 'center' })
+        pdf.setTextColor(100)
+        pdf.setFontSize(8)
+        pdf.text(`Halaman ${pageNumber}`, pageWidth - margin, pageHeight - 6, { align: 'right' })
+      }
+
+      const body = previewRows.length
+        ? previewRows.map((row) => config.columns.map((column) => String(cellValue(row, column))))
+        : [[{ content: 'Belum ada data untuk laporan ini.', colSpan: config.columns.length, styles: { halign: 'center' } }]]
+
+      autoTable(pdf, {
+        startY: 34,
+        head: [config.columns.map((column) => column.label)],
+        body,
+        margin: { top: 34, right: margin, bottom: 12, left: margin },
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+        headStyles: { fillColor: [34, 49, 74], textColor: 255, fontStyle: 'bold' },
+        rowPageBreak: 'avoid',
+        didDrawPage: ({ pageNumber }) => drawPageHeading(pageNumber),
+      })
+
+      if (reportId === 'schedule') {
+        const signatureHeight = 44
+        let signatureTop = pdf.lastAutoTable.finalY + 10
+
+        if (signatureTop + signatureHeight > pageHeight - margin) {
+          pdf.addPage()
+          signatureTop = 42
+          drawPageHeading(pdf.internal.getNumberOfPages())
+        }
+
+        const signatureCenter = pageWidth - margin - 42
+        pdf.setTextColor(20)
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(10)
+        pdf.text(`Payakumbuh, ${printedAt}`, signatureCenter, signatureTop, { align: 'center' })
+        pdf.text('Disetujui oleh,', signatureCenter, signatureTop + 6, { align: 'center' })
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(9)
+        pdf.text('Ketua Laboratorium STT Payakumbuh', signatureCenter, signatureTop + 12, { align: 'center' })
+        pdf.setDrawColor(40)
+        pdf.line(signatureCenter - 31, signatureTop + 34, signatureCenter + 31, signatureTop + 34)
+        pdf.text('Ramzil Huda, S.Kom., M.Kom', signatureCenter, signatureTop + 40, { align: 'center' })
+      }
+
+      const fileName = `${config.title.toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.pdf`
+      pdf.save(fileName)
+      setNotice(`PDF berhasil dibuat: ${fileName}`)
+    } catch (error) {
+      setNotice(`PDF gagal dibuat: ${error.message}`)
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
     <>
-      <section className="module-heading"><div><p className="module-eyebrow">CETAK</p><h1>{title}</h1></div></section>
-      {reports ? (
-        <section className="report-card">
-          <p>Pilih jenis laporan untuk melihat pratinjau sebelum dicetak.</p>
-          <div className="report-controls">
-            <select value={report} onChange={(event) => setReport(event.target.value)} aria-label="Jenis laporan">{reportOptions.map((item) => <option key={item}>{item}</option>)}</select>
-            <button className="button gradient" type="button" onClick={() => window.print()}>Cetak Laporan</button>
-          </div>
-        </section>
-      ) : (
-        <section className="module-table-panel print-panel">
-          <div className="print-toolbar">
-            <div className="print-actions">
-              <button className="button neutral" type="button" onClick={copyPreview}>Copy</button>
-              <button className="button neutral" type="button" onClick={() => window.print()}>PDF</button>
-              <button className="button gradient" type="button" onClick={() => window.print()}>Print</button>
+      <section className="module-heading">
+        <div><p className="module-eyebrow">CETAK</p><h1>{reports ? 'Cetak Laporan' : 'Cetak Jadwal'}</h1></div>
+      </section>
+      <section className="report-card print-controls">
+        <p>{reports ? 'Pilih laporan dari Supabase untuk diunduh sebagai PDF.' : 'Jadwal laboratorium dari Supabase siap diunduh sebagai PDF A4 landscape.'}</p>
+        <div className="report-controls">
+          {reports && (
+            <select value={report} onChange={(event) => setReport(event.target.value)} aria-label="Jenis laporan">
+              <option value="schedule">Jadwal Laboratorium</option>
+              <option value="replacements">Kuliah Pengganti</option>
+              <option value="rooms">Rekap Penggunaan Laboratorium</option>
+            </select>
+          )}
+          <button className="button neutral" type="button" onClick={copyPreview} disabled={loading || Boolean(loadError)}>Salin</button>
+          <button className="button gradient" type="button" onClick={downloadPdf} disabled={loading || Boolean(loadError) || exporting}>{exporting ? 'Membuat PDF...' : 'Unduh PDF'}</button>
+        </div>
+      </section>
+      {loadError && <p className="module-load-error" role="alert">{loadError}</p>}
+      {notice && <p className="module-save-notice" role="status">{notice}</p>}
+      <section className="module-table-panel print-preview-panel">
+        <header className="print-document-heading">
+          <p>SISTEM INFORMASI LABORATORIUM STT PAYAKUMBUH</p>
+          <h2>{config.title}</h2>
+          <span>Tanggal cetak: {printedAt}</span>
+        </header>
+        <div className="panel-heading"><strong>{config.title}</strong><span>{loading ? 'Memuat...' : `${previewRows.length} data`}</span></div>
+        <div className="table-overflow">
+          <table className="admin-table">
+            <thead><tr>{config.columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead>
+            <tbody>
+              {loading ? (
+                <tr><td className="table-empty" colSpan={config.columns.length}>Memuat data dari Supabase...</td></tr>
+              ) : previewRows.length ? previewRows.map((row, index) => (
+                <tr key={row.id ?? `${reportId}-${index}`}>
+                  {config.columns.map((column) => <td key={column.key}>{cellValue(row, column)}</td>)}
+                </tr>
+              )) : (
+                <tr><td className="table-empty" colSpan={config.columns.length}>Belum ada data untuk laporan ini.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {reportId === 'schedule' && (
+          <footer className="schedule-approval">
+            <div className="schedule-approval-signature">
+              <p>Payakumbuh, {printedAt}</p>
+              <p>Disetujui oleh,<br /><strong>Ketua Laboratorium STT Payakumbuh</strong></p>
+              <div className="schedule-approval-space" aria-hidden="true" />
+              <strong className="schedule-approval-name">Ramzil Huda, S.Kom., M.Kom</strong>
             </div>
-            <span className="print-count">0 data</span>
-          </div>
-          <div className="panel-heading"><strong>Preview Jadwal</strong><span>Jadwal Laboratorium</span></div>
-          <div className="table-overflow"><table className="admin-table"><thead><tr>{['HARI', 'JAM', 'RUANG', 'MATA KULIAH', 'DOSEN', 'KELAS'].map((item) => <th key={item}>{item}</th>)}</tr></thead><tbody><tr><td className="table-empty" colSpan="6">Belum ada data jadwal untuk ditampilkan.</td></tr></tbody></table></div>
-        </section>
-      )}
+          </footer>
+        )}
+      </section>
     </>
   )
 }
@@ -277,7 +480,7 @@ function AdminDashboard({ username = 'admin', role = 'admin', onLogout }) {
     <div className="admin-shell">
       <aside className={`admin-sidebar${sidebarOpen ? ' is-open' : ''}`}>
         <a className="admin-brand" href="#dashboard" onClick={(event) => { event.preventDefault(); navigate('dashboard') }}>
-          <span className="admin-brand-mark">LP</span>
+          <img className="admin-brand-mark" src={sttpykLogo} alt="Logo STT Payakumbuh" />
           <span><small>SISTEM INFORMASI</small><strong>Laboratorium STT<br />Payakumbuh</strong></span>
         </a>
         <nav className="admin-nav" aria-label="Navigasi utama">

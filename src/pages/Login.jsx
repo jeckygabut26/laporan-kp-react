@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import PasswordInput from '../components/PasswordInput.jsx'
+import sttpykLogo from '../assets/sttpyk-logo.png'
 import './LoginPage.css'
 
-function Login({ onLogin, onShowRegister }) {
+function Login({ onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -25,7 +26,7 @@ function Login({ onLogin, onShowRegister }) {
     <main className="signin-screen">
       <section className="signin-card" aria-label="Login Sistem Jadwal Laboratorium">
         <div className="signin-promo">
-          <span className="signin-mark">LP</span>
+          <img className="signin-mark" src={sttpykLogo} alt="Logo STT Payakumbuh" />
           <div className="signin-promo-copy">
             <p>SISTEM INFORMASI</p>
             <h2>Jadwal Laboratorium</h2>
@@ -43,7 +44,6 @@ function Login({ onLogin, onShowRegister }) {
           <PasswordInput id="password" name="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan password" required />
           {error && <p className="signin-error" role="alert">{error}</p>}
           <button type="submit" disabled={submitting}>{submitting ? 'Memeriksa...' : 'Masuk'}</button>
-          <p className="signin-switch">Belum memiliki akun? <button className="signin-text-button" type="button" onClick={onShowRegister}>Daftar</button></p>
         </form>
       </section>
     </main>

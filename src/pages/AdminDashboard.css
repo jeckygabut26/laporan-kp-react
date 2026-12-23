@@ -1,7 +1,7 @@
 .admin-shell { display: grid; min-height: 100svh; grid-template-columns: 290px minmax(0, 1fr); background: #f1f4ff; color: #192235; }
 .admin-sidebar { position: sticky; top: 0; display: flex; height: 100svh; flex-direction: column; padding: 25px 20px 18px; background: #11192c; color: #edf1ff; }
 .admin-brand { display: flex; min-height: 126px; align-items: center; justify-content: center; gap: 15px; padding: 8px 5px 23px; border-bottom: 1px solid rgb(218 226 255 / 14%); color: inherit; text-align: center; text-decoration: none; }
-.admin-brand-mark { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border-radius: 15px; background: linear-gradient(145deg, #4382ff, #8146dc); box-shadow: 0 8px 22px rgb(65 88 220 / 32%); color: #fff; font-size: 16px; font-weight: 800; }
+.admin-brand-mark { display: block; width: 48px; height: 48px; flex: 0 0 auto; border-radius: 9px; background: #fff; object-fit: contain; }
 .admin-brand small, .admin-brand strong { display: block; }
 .admin-brand small { margin-bottom: 8px; color: #9db6e9; font-size: 10px; letter-spacing: 0.12em; }
 .admin-brand strong { font-size: 15px; line-height: 1.5; }
@@ -76,6 +76,16 @@
 .report-controls { display: flex; min-width: min(430px, 48%); gap: 10px; }
 .report-controls select { flex: 1; }
 .print-panel { padding-bottom: 5px; }
+.print-controls { margin-bottom: 17px; }
+.print-document-heading { padding: 24px 20px 14px; text-align: center; }
+.print-document-heading p { margin: 0 0 7px; color: #536074; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+.print-document-heading h2 { margin: 0 0 6px; color: #192235; font-size: 22px; }
+.print-document-heading span { color: #687487; font-size: 11px; }
+.schedule-approval { display: flex; justify-content: flex-end; margin: 38px 24px 20px; color: #111; }
+.schedule-approval-signature { width: 270px; font-size: 12px; line-height: 1.5; text-align: center; }
+.schedule-approval-signature p { margin: 0 0 4px; }
+.schedule-approval-space { height: 70px; }
+.schedule-approval-name { display: block; text-decoration: underline; }
 .print-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px 20px 10px; }
 .print-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .print-count { color: #687487; font-size: 13px; }
@@ -141,8 +151,17 @@
 }
 
 @media print {
-  .admin-sidebar, .admin-topbar, .admin-footer, .module-form, .module-heading > .button, .print-actions { display: none !important; }
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: #fff !important; }
+  .admin-sidebar, .admin-topbar, .admin-footer, .module-form, .module-heading, .print-controls, .print-toolbar, .sidebar-scrim { display: none !important; }
   .admin-shell { display: block; background: #fff; }
-  .admin-content { width: 100%; padding: 0; }
-  .module-table-panel { border: 0; box-shadow: none; }
+  .admin-main-column, .admin-content { width: 100%; min-height: 0; margin: 0; padding: 0; }
+  .print-preview-panel { overflow: visible; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .print-document-heading { padding: 0 0 15px; }
+  .table-overflow { overflow: visible; }
+  .admin-table { min-width: 0; }
+  .admin-table th, .admin-table td { padding: 8px; color: #111; font-size: 10px; }
+  .print-preview-panel thead { display: table-header-group; }
+  .print-preview-panel tr { break-inside: avoid; page-break-inside: avoid; }
+  .schedule-approval { break-inside: avoid; page-break-inside: avoid; margin: 12mm 12mm 0; }
 }
